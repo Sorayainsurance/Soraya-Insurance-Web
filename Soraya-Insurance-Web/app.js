@@ -46,16 +46,15 @@ const productMenu = $("#product-menu");
 const productMenuButton = $(".nav-product-button");
 let selectedProduct;
 let returnFocus;
-const icon = (name) => '<svg class="icon" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
-
+const coverageTemplate = $("#coverage-template");
 for (const product of products) {
-  const card = document.createElement("button");
-  card.className = "card";
-  card.type = "button";
+  const card = coverageTemplate.content.firstElementChild.cloneNode(true);
   card.dataset.category = product.category;
   card.setAttribute("aria-label", "Ver detalles de " + product.title);
-  card.innerHTML = '<span class="card-media"><img src="assets/' + product.id + '.webp" alt="" width="764" height="337" loading="lazy"><span class="category-pill">' + product.category + '</span></span>'
-    + '<span class="card-body"><span><span class="card-title">' + product.title + '</span><span class="card-sub">' + product.subtitle + '</span></span><span class="card-go">' + icon("ne") + '</span></span>';
+  card.querySelector("img").src = "assets/" + product.id + ".webp";
+  card.querySelector(".category-pill").textContent = product.category;
+  card.querySelector(".card-title").textContent = product.title;
+  card.querySelector(".card-sub").textContent = product.subtitle;
   card.addEventListener("click", () => showProduct(product, card));
   cards.append(card);
   interest.add(new Option(product.title, product.title));
@@ -133,23 +132,29 @@ window.addEventListener("scroll", () => {
 syncNavigation();
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-if ("IntersectionObserver" in window && !reducedMotion.matches) {
+function enableMotion() {
+  document.documentElement.classList.add("motion-on");
+  $("#enable-motion").hidden = true;
   document.addEventListener("animationend", event => {
     if (event.animationName === "reveal-up") event.target.classList.remove("reveal-in");
   });
   const revealObserver = new IntersectionObserver(entries => {
     for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
+      if (!entry.isIntersecting || entry.intersectionRatio < 0.1) continue;
       revealObserver.unobserve(entry.target);
+      entry.target.classList.remove("reveal-pending");
       entry.target.classList.add("reveal-in");
     }
-  });
+  }, { threshold: 0.1 });
   const revealTargets = document.querySelectorAll([
     ".hero-content > *", ".solutions .eyebrow", ".section-top", ".card",
     ".about-intro", ".ceo-portrait", ".about-copy", ".testimonials-layout > *",
     ".faq-grid > div:first-child", ".faq-list details", ".footer-main > div"
   ].join(", "));
-  revealTargets.forEach(element => revealObserver.observe(element));
+  revealTargets.forEach(element => {
+    element.classList.add("reveal-pending");
+    revealObserver.observe(element);
+  });
 
   const clientCount = $("#client-count");
   const finalText = clientCount.textContent;
@@ -162,9 +167,10 @@ if ("IntersectionObserver" in window && !reducedMotion.matches) {
   const countObserver = new IntersectionObserver(([entry]) => {
     if (entry.intersectionRatio < 0.5) return;
     countObserver.disconnect();
-    const start = performance.now();
+    let start;
 
     function updateCount(now) {
+      start ??= now;
       const progress = Math.max(0, (now - start) / duration);
       if (progress >= 1) {
         clientCount.textContent = finalText;
@@ -183,8 +189,22 @@ if ("IntersectionObserver" in window && !reducedMotion.matches) {
     countObserver.disconnect();
     cancelAnimationFrame(frame);
     clientCount.textContent = finalText;
-    revealTargets.forEach(element => element.classList.remove("reveal-in"));
+    revealTargets.forEach(element => element.classList.remove("reveal-in", "reveal-pending"));
+    document.documentElement.classList.remove("motion-on");
+    if (reducedMotion.matches) $("#enable-motion").hidden = false;
+    else enableMotion();
   }, { once: true });
+}
+
+if ("IntersectionObserver" in window) {
+  $("#enable-motion").addEventListener("click", enableMotion);
+  const manualPreview = new URLSearchParams(location.search).get("demo") === "animaciones";
+  if (reducedMotion.matches || manualPreview) {
+    if (manualPreview) $("#enable-motion").textContent = "Ver animaciones";
+    $("#enable-motion").hidden = false;
+  } else {
+    enableMotion();
+  }
 }
 
 function showProduct(product, trigger) {
@@ -280,9 +300,10 @@ form.addEventListener("submit", event => {
   if (appointment && value("preferred-date")) lines.push("Fecha de preferencia: " + spanishDate(value("preferred-date")));
   if (value("birth")) lines.push("Fecha de nacimiento: " + spanishDate(value("birth")));
   if (value("notes")) lines.push("Mi consulta: " + value("notes"));
-  const url = "https://wa.me/17735012673?text=" + encodeURIComponent(lines.join("\n"));
-  $("#reopen").href = url;
-  window.open(url, "_blank", "noopener,noreferrer");
+  const url = new URL("https://wa.me/17735012673");
+  url.searchParams.set("text", lines.join("\n"));
+  $("#reopen").href = url.href;
+  window.open(url.href, "_blank", "noopener,noreferrer");
   form.hidden = true;
   $("#form-finished").hidden = false;
   $("#reopen").focus();
