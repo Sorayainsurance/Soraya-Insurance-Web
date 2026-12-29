@@ -134,7 +134,6 @@ syncNavigation();
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function enableMotion() {
   document.documentElement.classList.add("motion-on");
-  $("#enable-motion").hidden = true;
   document.addEventListener("animationend", event => {
     if (event.animationName === "reveal-up") event.target.classList.remove("reveal-in");
   });
@@ -156,6 +155,7 @@ function enableMotion() {
     revealObserver.observe(element);
   });
 
+  if (reducedMotion.matches) return;
   const clientCount = $("#client-count");
   const finalText = clientCount.textContent;
   const total = Number(finalText.replaceAll(".", ""));
@@ -185,27 +185,13 @@ function enableMotion() {
   countObserver.observe(clientCount.closest(".client-stat"));
 
   reducedMotion.addEventListener("change", () => {
-    revealObserver.disconnect();
     countObserver.disconnect();
     cancelAnimationFrame(frame);
     clientCount.textContent = finalText;
-    revealTargets.forEach(element => element.classList.remove("reveal-in", "reveal-pending"));
-    document.documentElement.classList.remove("motion-on");
-    if (reducedMotion.matches) $("#enable-motion").hidden = false;
-    else enableMotion();
   }, { once: true });
 }
 
-if ("IntersectionObserver" in window) {
-  $("#enable-motion").addEventListener("click", enableMotion);
-  const manualPreview = new URLSearchParams(location.search).get("demo") === "animaciones";
-  if (reducedMotion.matches || manualPreview) {
-    if (manualPreview) $("#enable-motion").textContent = "Ver animaciones";
-    $("#enable-motion").hidden = false;
-  } else {
-    enableMotion();
-  }
-}
+if ("IntersectionObserver" in window) enableMotion();
 
 function showProduct(product, trigger) {
   selectedProduct = product;
@@ -294,7 +280,7 @@ form.addEventListener("submit", event => {
     "Hola, Soraya. Quisiera " + (appointment ? "agendar una asesoría." : "solicitar una cotización."),
     "Nombre: " + value("first-name") + " " + value("last-name"),
     "Celular: (" + value("area") + ") " + value("phone"),
-    "Correo: " + value("email"),
+    ...(value("email") ? ["Correo: " + value("email")] : []),
     "Seguro de interés: " + value("interest")
   ];
   if (appointment && value("preferred-date")) lines.push("Fecha de preferencia: " + spanishDate(value("preferred-date")));

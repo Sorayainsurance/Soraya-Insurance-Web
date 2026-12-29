@@ -220,4 +220,9 @@ textarea{resize:vertical}
  .hero-copy.reveal-in,.card:nth-child(3n).reveal-in{animation-delay:120ms}
  .hero-actions.reveal-in{animation-delay:160ms}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}html:not(.motion-on) *,html:not(.motion-on) *:before,html:not(.motion-on) *:after{transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto}
+ *,*:before,*:after{transition:none!important}
+ @keyframes reveal-up{from{opacity:.5}to{opacity:1}}
+ .motion-on .reveal-in{animation-duration:.2s;animation-delay:0}
+}
